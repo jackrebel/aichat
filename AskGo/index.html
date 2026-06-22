@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LibreChat</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    background: #fff; color: #1a1a1a; height: 100vh; overflow: hidden; user-select: none;
+  }
+  .app-container { display: flex; height: 100vh; }
+
+  /* ===== 最左侧图标栏 ===== */
+  .icon-sidebar {
+    width: 48px; background: #f7f7f8; border-right: 1px solid #e8e8e8;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 8px 0; gap: 2px; flex-shrink: 0; position: relative; z-index: 10;
+  }
+  .sidebar-icon {
+    width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
+    border-radius: 8px; cursor: pointer; color: #666; transition: all 0.2s ease; position: relative;
+  }
+  .sidebar-icon:hover { background: #e8e8ea; color: #333; }
+  .sidebar-icon.active { background: #e4e4e7; color: #111; }
+  .sidebar-icon.active::before {
+    content: ''; position: absolute; left: -8px; top: 50%; transform: translateY(-50%);
+    width: 3px; height: 20px; background: #111; border-radius: 0 3px 3px 0;
+  }
+  .sidebar-icon svg { width: 20px; height: 20px; }
+  .sidebar-icon .tooltip {
+    position: absolute; left: 44px; top: 50%; transform: translateY(-50%);
+    background: #333; color: #fff; font-size: 12px; padding: 4px 10px; border-radius: 6px;
+    white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 100;
+  }
+  .sidebar-icon:hover .tooltip { opacity: 1; }
+  .sidebar-divider { width: 24px; height: 1px; background: #ddd; margin: 4px 0; }
+  .sidebar-spacer { flex: 1; }
+  .sidebar-avatar {
+    width: 32px; height: 32px; border-radius: 50%; overflow: hidden;
+    cursor: pointer; transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .sidebar-avatar:hover { transform: scale(1.1); box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+  .sidebar-avatar svg { width: 32px; height: 32px; }
+
+  /* ===== 第二侧边栏 ===== */
+  .nav-sidebar {
+    width: 230px; background: #fafafa; border-right: 1px solid #e8e8e8;
+    display: flex; flex-direction: column; padding: 8px 0; flex-shrink: 0;
+    overflow-y: auto; overflow-x: hidden;
+    transition: width 0.3s ease, padding 0.3s ease, opacity 0.2s ease;
+  }
+  .nav-sidebar.collapsed { width: 0; padding: 0; border-right: none; opacity: 0; pointer-events: none; }
+  .nav-sidebar::-webkit-scrollbar { width: 4px; }
+  .nav-sidebar::-webkit-scrollbar-thumb { background: #ccc; border-radius: 4px; }
+  .nav-item {
+    display: flex; align-items: center; padding: 9px 14px; cursor: pointer;
+    font-size: 13.5px; color: #444; gap: 10px; transition: all 0.15s;
+    margin: 1px 6px; border-radius: 6px; white-space: nowrap; overflow: hidden;
+  }
+  .nav-item:hover { background: #eee; color: #111; }
+  .nav-item svg { width: 17px; height: 17px; flex-shrink: 0; }
+  .nav-section-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 14px; font-size: 13.5px; color: #333; cursor: pointer;
+    margin: 1px 6px; border-radius: 6px; transition: background 0.15s;
+    white-space: nowrap; overflow: hidden;
+  }
+  .nav-section-header:hover { background: #eee; }
+  .nav-section-header .left { display: flex; align-items: center; gap: 6px; font-weight: 500; }
+  .nav-section-header .right { display: flex; align-items: center; gap: 2px; opacity: 0; transition: opacity 0.15s; }
+  .nav-section-header:hover .right { opacity: 1; }
+  .nav-section-header .right .icon-btn {
+    width: 24px; height: 24px; display: flex; align-items: center; justify-content: center;
+    border-radius: 4px; cursor: pointer; color: #666; transition: all 0.15s;
+  }
+  .nav-section-header .right .icon-btn:hover { background: #ddd; color: #333; }
+  .nav-section-header .right .icon-btn svg { width: 15px; height: 15px; }
+  .nav-section-header .chevron {
+    font-size: 14px; color: #999; margin-left: 2px;
+    transition: transform 0.25s ease; display: inline-block;
+  }
+  .nav-section-header .chevron.expanded { transform: rotate(90deg); }
+  .nav-section-content {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 14px; font-size: 13.5px; color: #444; cursor: pointer;
+    margin: 1px 6px; border-radius: 6px; transition: background 0.15s;
+    white-space: nowrap; overflow: hidden;
+  }
+  .nav-section-content:hover { background: #eee; color: #111; }
+  .nav-section-content .left { display: flex; align-items: center; gap: 4px; }
+  .nav-section-content .right .icon-btn {
+    width: 24px; height: 24px; display: flex; align-items: center; justify-content: center;
+    border-radius: 4px; cursor: pointer; color: #666; opacity: 0; transition: all 0.15s;
+  }
+  .nav-section-content:hover .right .icon-btn { opacity: 1; }
+  .nav-section-content .right .icon-btn:hover { background: #ddd; color: #333; }
+  .nav-section-content .right .icon-btn svg { width: 15px; height: 15px; }
+  .nav-section-content .chevron-down {
+    font-size: 10px; color: #999; transition: transform 0.25s ease; display: inline-block;
+  }
+  .nav-section-content .chevron-down.expanded { transform: rotate(180deg); }
+  .expandable-content { max-height: 0; overflow: hidden; transition: max-height 0.3s ease; }
+  .expandable-content.open { max-height: 500px; }
+  .expand-item {
+    display: flex; align-items: center; padding: 7px 14px 7px 28px;
+    font-size: 13px; color: #555; cursor: pointer; margin: 1px 6px;
+    border-radius: 6px; transition: all 0.15s; gap: 8px; white-space: nowrap; overflow: hidden;
+  }
+  .expand-item:hover { background: #eee; color: #111; }
+  .expand-item .dot { width: 6px; height: 6px; border-radius: 50%; background: #bbb; flex-shrink: 0; }
+  .expand-item.active { background: #e8e8ea; color: #111; font-weight: 500; }
+  .expand-item.active .dot { background: #333; }
+  .folder-item {
+    display: flex; align-items: center; padding: 7px 14px 7px 20px;
+    font-size: 13px; color: #555; cursor: pointer; margin: 1px 6px;
+    border-radius: 6px; transition: all 0.15s; gap: 6px; white-space: nowrap; overflow: hidden;
+  }
+  .folder-item:hover { background: #eee; color: #111; }
+  .folder-item svg { width: 16px; height: 16px; flex-shrink: 0; color: #999; }
+  .folder-item .folder-chevron {
+    font-size: 10px; color: #999; transition: transform 0.25s ease; display: inline-block;
+  }
+  .folder-item .folder-chevron.expanded { transform: rotate(90deg); }
+  .no-chats { padding: 6px 14px 6px 36px; font-size: 12.5px; color: #aaa; white-space: nowrap; }
+
+  /* ===== 主内容区 ===== */
+  .main-content { flex: 1; display: flex; flex-direction: column; position: relative; min-width: 0; }
+  .top-bar { display: flex; align-items: center; padding: 10px 16px; gap: 10px; }
+
+  .model-selector {
+    display: flex; align-items: center; gap: 8px; padding: 7px 14px;
+    border: 1px solid #ddd; border-radius: 20px; font-size: 13.5px; font-weight: 500;
+    cursor: pointer; background: #fff; transition: all 0.2s; position: relative;
+  }
+  .model-selector:hover { border-color: #bbb; background: #fafafa; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+  .model-selector:active { transform: scale(0.98); }
+  .model-selector .ai-icon { width: 18px; height: 18px; }
+  .model-selector .dropdown-arrow { font-size: 10px; color: #999; margin-left: 4px; transition: transform 0.2s; }
+  .model-selector.open .dropdown-arrow { transform: rotate(180deg); }
+
+  /* ===== 双列模型下拉菜单 ===== */
+  .model-dropdown {
+    position: absolute; top: calc(100% + 6px); left: 0;
+    background: #fff; border: 1px solid #e0e0e0; border-radius: 12px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.12);
+    z-index: 200; opacity: 0; transform: translateY(-8px); pointer-events: none;
+    transition: all 0.2s ease; overflow: hidden;
+  }
+  .model-dropdown.show { opacity: 1; transform: translateY(0); pointer-events: all; }
+
+  .model-dropdown-search-wrap {
+    padding: 10px 12px 8px; border-bottom: 1px solid #f0f0f0;
+  }
+  .model-dropdown-search {
+    width: 100%; padding: 9px 14px; border: 1.5px solid #ddd; border-radius: 10px;
+    font-size: 14px; outline: none; font-family: inherit; background: #fff;
+    transition: border-color 0.2s;
+  }
+  .model-dropdown-search::placeholder { color: #aaa; }
+  .model-dropdown-search:focus { border-color: #333; }
+
+  .model-dropdown-columns { display: flex; min-height: 340px; }
+
+  .providers-list {
+    width: 200px; max-height: 360px; overflow-y: auto;
+    padding: 6px; background: #fafafa; border-right: 1px solid #f0f0f0; flex-shrink: 0;
+  }
+  .providers-list::-webkit-scrollbar { width: 4px; }
+  .providers-list::-webkit-scrollbar-thumb { background: #ddd; border-radius: 4px; }
+
+  .provider-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 10px; border-radius: 6px; cursor: pointer;
+    color: #555; font-size: 13.5px; font-weight: 500;
+    transition: background 0.15s; position: relative;
+  }
+  .provider-item:hover { background: #f0f0f0; color: #111; }
+  .provider-item.selected { background: #e8e8ea; color: #111; }
+  .provider-item .provider-icon {
+    width: 22px; height: 22px; display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; font-size: 16px;
+  }
+  .provider-item .provider-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .provider-item .provider-actions { display: flex; gap: 2px; opacity: 0; transition: opacity 0.15s; }
+  .provider-item:hover .provider-actions,
+  .provider-item.selected .provider-actions { opacity: 1; }
+  .provider-item .provider-action-btn {
+    width: 22px; height: 22px; display: flex; align-items: center; justify-content: center;
+    border-radius: 4px; cursor: pointer; color: #888; transition: all 0.15s;
+  }
+  .provider-item .provider-action-btn:hover { background: #ddd; color: #333; }
+  .provider-item .provider-action-btn svg { width: 14px; height: 14px; }
+  .provider-item .provider-action-btn.check-btn { color: #333; }
+  .provider-item .provider-action-btn.arrow-btn { color: #999; }
+  .provider-item .provider-badge {
+    width: 18px; height: 18px; border-radius: 50%; background: #e74c3c; color: #fff;
+    font-size: 10px; display: flex; align-items: center; justify-content: center;
+    font-weight: 600; flex-shrink: 0;
+  }
+
+  .models-panel { flex: 1; display: flex; flex-direction: column; min-width: 280px; }
+  .models-list {
+    flex: 1; max-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;
+    padding: 6px;
+  }
+  .models-list::-webkit-scrollbar { width: 4px; }
+  .models-list::-webkit-scrollbar-thumb { background: #ddd; border-radius: 4px; }
+
+  .model-result-item {
+    display: flex; align-items: center; gap: 10px; padding: 9px 12px;
+    border-radius: 8px; cursor: pointer; font-size: 13.5px; color: #444;
+    transition: background 0.15s;
+  }
+  .model-result-item:hover { background: #f5f5f5; }
+  .model-result-item.selected { background: #f0f0f2; font-weight: 600; color: #111; }
+  .model-result-item .result-name { flex: 1; }
+  .model-result-item .result-provider {
+    font-size: 11px; color: #999; font-weight: 400;
+    background: #f5f5f5; padding: 2px 8px; border-radius: 10px;
+  }
+  .model-result-item.selected .result-provider { background: #e8e8ea; color: #666; }
+  .model-result-item .check-icon { margin-left: 4px; opacity: 0; transition: opacity 0.15s; }
+  .model-result-item.selected .check-icon { opacity: 1; }
+  .model-result-item .check-icon svg { width: 18px; height: 18px; }
+
+  .no-results {
+    padding: 20px; text-align: center; color: #aaa; font-size: 13px;
+  }
+
+  .top-btn {
+    width: 34px; height: 34px; border: 1px solid #ddd; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; background: #fff; transition: all 0.15s; position: relative;
+  }
+  .top-btn:hover { background: #f5f5f5; border-color: #ccc; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .top-btn:active { transform: scale(0.95); }
+  .top-btn svg { width: 17px; height: 17px; color: #555; }
+  .top-btn .tooltip {
+    position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+    background: #333; color: #fff; font-size: 11px; padding: 3px 8px; border-radius: 4px;
+    white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 100;
+  }
+  .top-btn:hover .tooltip { opacity: 1; }
+  .top-bar-right { margin-left: auto; }
+
+  .chat-area {
+    flex: 1; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; padding: 0 20px;
+  }
+  .greeting {
+    display: flex; align-items: center; gap: 14px;
+    font-size: 30px; font-weight: 400; color: #1a1a1a; margin-bottom: 36px;
+  }
+  .greeting .ai-badge {
+    width: 42px; height: 42px; border: 1.5px solid #ddd; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s; cursor: default;
+  }
+  .greeting .ai-badge:hover { border-color: #bbb; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+  .greeting .ai-badge svg { width: 22px; height: 22px; }
+
+  .input-container {
+    width: 100%; max-width: 700px; background: #fff;
+    border: 1px solid #e0e0e0; border-radius: 16px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.05); padding: 14px 18px;
+    transition: all 0.2s; position: relative;
+  }
+  .input-container:focus-within { border-color: #ccc; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+  .input-textarea {
+    width: 100%; border: none; outline: none; font-size: 15px; color: #333;
+    resize: none; min-height: 24px; max-height: 200px; font-family: inherit;
+    background: transparent; line-height: 1.5;
+  }
+  .input-textarea::placeholder { color: #aaa; }
+  .input-actions { display: flex; align-items: center; margin-top: 10px; gap: 4px; }
+  .input-action-btn {
+    width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+    border-radius: 8px; cursor: pointer; color: #777; transition: all 0.15s; position: relative;
+  }
+  .input-action-btn:hover { background: #f0f0f0; color: #333; }
+  .input-action-btn:active { transform: scale(0.92); }
+  .input-action-btn svg { width: 19px; height: 19px; }
+  .input-action-btn.active-state { background: #e8e8ea; color: #333; }
+  .input-action-btn .tooltip {
+    position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+    background: #333; color: #fff; font-size: 11px; padding: 3px 8px; border-radius: 4px;
+    white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 100;
+  }
+  .input-action-btn:hover .tooltip { opacity: 1; }
+  .skills-btn {
+    display: flex; align-items: center; gap: 6px; padding: 6px 14px;
+    border: 1px solid #ddd; border-radius: 20px; font-size: 13px; color: #555;
+    cursor: pointer; background: #fff; transition: all 0.15s; margin-left: 4px; position: relative;
+  }
+  .skills-btn:hover { background: #f5f5f5; border-color: #ccc; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+  .skills-btn:active { transform: scale(0.96); }
+  .skills-btn svg { width: 15px; height: 15px; }
+  .input-actions-right { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+  .mic-btn {
+    width: 34px; height: 34px; display: flex; align-items: center; justify-content: center;
+    border-radius: 50%; cursor: pointer; color: #666; transition: all 0.15s; position: relative;
+  }
+  .mic-btn:hover { background: #f0f0f0; color: #333; }
+  .mic-btn:active { transform: scale(0.92); }
+  .mic-btn svg { width: 19px; height: 19px; }
+  .mic-btn .tooltip {
+    position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+    background: #333; color: #fff; font-size: 11px; padding: 3px 8px; border-radius: 4px;
+    white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 100;
+  }
+  .mic-btn:hover .tooltip { opacity: 1; }
+  .send-btn {
+    width: 34px; height: 34px; display: flex; align-items: center; justify-content: center;
+    border-radius: 50%; cursor: pointer; background: #e8e8e8; color: #aaa;
+    transition: all 0.2s; position: relative;
+  }
+  .send-btn.active { background: #111; color: #fff; }
+  .send-btn.active:hover { background: #333; }
+  .send-btn:not(.active):hover { background: #ddd; }
+  .send-btn:active { transform: scale(0.9); }
+  .send-btn svg { width: 17px; height: 17px; }
+  .send-btn .tooltip {
+    position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+    background: #333; color: #fff; font-size: 11px; padding: 3px 8px; border-radius: 4px;
+    white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 100;
+  }
+  .send-btn:hover .tooltip { opacity: 1; }
+
+  .dropdown-menu {
+    position: absolute; background: #fff; border: 1px solid #e0e0e0; border-radius: 12px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.12); padding: 6px; min-width: 220px; z-index: 200;
+    opacity: 0; transform: translateY(-8px); pointer-events: none; transition: all 0.2s ease;
+  }
+  .dropdown-menu.show { opacity: 1; transform: translateY(0); pointer-events: all; }
+  .dropdown-menu-item {
+    display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 8px;
+    cursor: pointer; font-size: 13.5px; color: #444; transition: background 0.15s;
+  }
+  .dropdown-menu-item:hover { background: #f5f5f5; }
+  .dropdown-menu-item.active-item { background: #e8e8ea; font-weight: 500; color: #111; }
+  .dropdown-menu-item svg { width: 17px; height: 17px; flex-shrink: 0; color: #555; }
+  .dropdown-menu-item .item-label { flex: 1; }
+  .dropdown-menu-item .item-actions { display: flex; gap: 4px; opacity: 0; transition: opacity 0.15s; }
+  .dropdown-menu-item:hover .item-actions { opacity: 1; }
+  .dropdown-menu-item .item-action-btn {
+    width: 22px; height: 22px; display: flex; align-items: center; justify-content: center;
+    border-radius: 4px; cursor: pointer; color: #888; transition: all 0.15s;
+  }
+  .dropdown-menu-item .item-action-btn:hover { background: #ddd; color: #333; }
+  .dropdown-menu-item .item-action-btn svg { width: 14px; height: 14px; }
+  .dropdown-menu-item .item-action-btn.pinned { opacity: 1; color: #555; }
+  .dropdown-menu-item .item-action-btn.pinned svg { transform: rotate(45deg); }
+  .dropdown-menu-item .submenu-arrow { font-size: 12px; color: #999; margin-left: auto; }
+
+  .footer { text-align: center; padding: 14px 20px 16px; font-size: 12px; color: #aaa; }
+  .footer a { color: #888; text-decoration: underline; text-underline-offset: 2px; transition: color 0.15s; }
+  .footer a:hover { color: #333; }
+
+  .ripple {
+    position: absolute; border-radius: 50%; background: rgba(0,0,0,0.08);
+    transform: scale(0); animation: rippleAnim 0.5s ease-out; pointer-events: none;
+  }
+  @keyframes rippleAnim { to { transform: scale(3); opacity: 0; } }
+
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.3); z-index: 300;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none; transition: opacity 0.2s;
+  }
+  .modal-overlay.show { opacity: 1; pointer-events: all; }
+  .modal {
+    background: #fff; border-radius: 16px; padding: 24px; width: 400px; max-width: 90vw;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.15); transform: scale(0.95); transition: transform 0.2s;
+  }
+  .modal-overlay.show .modal { transform: scale(1); }
+  .modal h3 { font-size: 16px; margin-bottom: 16px; font-weight: 600; }
+  .modal-input {
+    width: 100%; padding: 10px 14px; border: 1px solid #ddd; border-radius: 10px;
+    font-size: 14px; outline: none; transition: border-color 0.2s; font-family: inherit;
+  }
+  .modal-input:focus { border-color: #999; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+  .modal-btn {
+    padding: 8px 20px; border-radius: 8px; font-size: 13px; cursor: pointer;
+    border: 1px solid #ddd; background: #fff; transition: all 0.15s; font-family: inherit;
+  }
+  .modal-btn:hover { background: #f5f5f5; }
+  .modal-btn.primary { background: #111; color: #fff; border-color: #111; }
+  .modal-btn.primary:hover { background: #333; }
+
+  .search-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.3); z-index: 300;
+    display: flex; align-items: flex-start; justify-content: center; padding-top: 120px;
+    opacity: 0; pointer-events: none; transition: opacity 0.2s;
+  }
+  .search-overlay.show { opacity: 1; pointer-events: all; }
+  .search-box {
+    background: #fff; border-radius: 14px; padding: 16px 20px; width: 500px; max-width: 90vw;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.15); transform: translateY(-10px); transition: transform 0.2s;
+  }
+  .search-overlay.show .search-box { transform: translateY(0); }
+  .search-input-wrap { display: flex; align-items: center; gap: 10px; }
+  .search-input-wrap svg { width: 18px; height: 18px; color: #999; flex-shrink: 0; }
+  .search-input { flex: 1; border: none; outline: none; font-size: 15px; font-family: inherit; background: transparent; }
+  .search-hint { margin-top: 12px; font-size: 12px; color: #aaa; display: flex; gap: 16px; }
+  .search-hint kbd { background: #f0f0f0; padding: 2px 6px; border-radius: 4px; font-size: 11px; border: 1px solid #ddd; }
+</style>
+</head>
+<body>
+
+<div class="app-container">
+  <div class="icon-sidebar">
+    <div class="sidebar-icon" data-tip="布局" data-panel="layout">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="18" rx="1"/>
+      </svg>
+      <span class="tooltip">布局</span>
+    </div>
+    <div class="sidebar-icon" data-tip="书签" data-panel="bookmarks">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
+      </svg>
+      <span class="tooltip">书签</span>
+    </div>
+    <div class="sidebar-icon" data-tip="新建对话" data-panel="newchat" id="newChatIcon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+      </svg>
+      <span class="tooltip">新建对话</span>
+    </div>
+    <div class="sidebar-icon active" data-tip="对话" data-panel="chat" id="chatSidebarIcon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+      </svg>
+      <span class="tooltip">对话</span>
+    </div>
+    <div class="sidebar-divider"></div>
+    <div class="sidebar-icon" data-tip="智能体" data-panel="agent">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/>
+      </svg>
+      <span class="tooltip">智能体</span>
+    </div>
+    <div class="sidebar-icon" data-tip="文档" data-panel="docs">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+        <polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+      </svg>
+      <span class="tooltip">文档</span>
+    </div>
+    <div class="sidebar-icon" data-tip="AI视频" data-panel="ai-video">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+      </svg>
+      <span class="tooltip">AI视频</span>
+    </div>
+    <div class="sidebar-icon" data-tip="AI图片" data-panel="ai-image">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>
+      </svg>
+      <span class="tooltip">AI图片</span>
+    </div>
+    <div class="sidebar-icon" data-tip="编辑" data-panel="edit">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+      </svg>
+      <span class="tooltip">编辑</span>
+    </div>
+    <div class="sidebar-icon" data-tip="模型" data-panel="model">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 1.98-3A2.5 2.5 0 0 1 9.5 2z"/>
+        <path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-1.98-3A2.5 2.5 0 0 0 14.5 2z"/>
+      </svg>
+      <span class="tooltip">模型</span>
+    </div>
+    <div class="sidebar-icon" data-tip="收藏" data-panel="favorites">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
+      </svg>
+      <span class="tooltip">收藏</span>
+    </div>
+    <div class="sidebar-icon" data-tip="附件" data-panel="attachments">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+      </svg>
+      <span class="tooltip">附件</span>
+    </div>
+    <div class="sidebar-spacer"></div>
+    <div class="sidebar-avatar" data-tip="个人资料">
+      <svg viewBox="0 0 40 40">
+        <circle cx="20" cy="20" r="20" fill="#c9a87c"/>
+        <circle cx="20" cy="15" r="7" fill="#f5e6d3"/>
+        <path d="M8 38c0-6.627 5.373-12 12-12s12 5.373 12 12" fill="#f5e6d3"/>
+      </svg>
+    </div>
+  </div>
+
+  <div class="nav-sidebar" id="navSidebar">
+    <div class="nav-item" id="searchNav">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      <span>搜索消息</span>
+    </div>
+    <div class="nav-item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
+        <rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>
+      </svg>
+      <span>智能体市场</span>
+    </div>
+    <div class="nav-section-header" id="projectsHeader">
+      <div class="left"><span>Projects</span><span class="chevron expanded" id="projectsChevron">›</span></div>
+      <div class="right">
+        <div class="icon-btn" title="文件夹" id="folderBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+          </svg>
+        </div>
+        <div class="icon-btn" title="新建项目" id="newProjectBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+    <div class="expandable-content open" id="projectsContent">
+      <div class="folder-item" id="folderA">
+        <span class="folder-chevron expanded" id="folderAChevron">›</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+        </svg>
+        <span>a</span>
+      </div>
+      <div class="expandable-content open" id="folderAContent">
+        <div class="no-chats">No chats yet</div>
+      </div>
+    </div>
+    <div class="nav-section-content" id="chatHeader">
+      <div class="left"><span>对话</span><span class="chevron-down expanded" id="chatChevron">∨</span></div>
+      <div class="right">
+        <div class="icon-btn" title="新建对话" id="newChatBtn2">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+    <div class="expandable-content open" id="chatContent">
+      <div class="expand-item active"><span class="dot"></span>今天的对话</div>
+      <div class="expand-item"><span class="dot"></span>代码审查讨论</div>
+      <div class="expand-item"><span class="dot"></span>项目规划</div>
+    </div>
+  </div>
+
+  <div class="main-content">
+    <div class="top-bar">
+      <div class="model-selector" id="modelSelector">
+        <svg class="ai-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+        </svg>
+        <span id="currentModel">claude-opus-4-7</span>
+        <span class="dropdown-arrow">∨</span>
+
+        <div class="model-dropdown" id="modelDropdown">
+          <div class="model-dropdown-search-wrap">
+            <input type="text" class="model-dropdown-search" id="modelsSearch" placeholder="搜索模型..." />
+          </div>
+          <div class="model-dropdown-columns">
+            <div class="providers-list" id="providersList">
+              <div class="provider-item" data-provider="openai">
+                <div class="provider-icon">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M22.282 9.821a5.985 5.985 0 0 0-.516-4.91 6.046 6.046 0 0 0-6.51-2.9A6.065 6.065 0 0 0 4.981 4.18a5.985 5.985 0 0 0-3.998 2.9 6.046 6.046 0 0 0 .743 7.097 5.98 5.98 0 0 0 .51 4.911 6.051 6.051 0 0 0 6.515 2.9A5.985 5.985 0 0 0 13.26 24a6.056 6.056 0 0 0 5.772-4.206 5.99 5.99 0 0 0 3.997-2.9 6.056 6.056 0 0 0-.747-7.073zM13.26 22.43a4.476 4.476 0 0 1-2.876-1.04l.141-.081 4.779-2.758a.795.795 0 0 0 .392-.681v-6.737l2.02 1.168a.071.071 0 0 1 .038.052v5.583a4.504 4.504 0 0 1-4.494 4.494zM3.6 18.304a4.47 4.47 0 0 1-.535-3.014l.142.085 4.783 2.759a.771.771 0 0 0 .78 0l5.843-3.369v2.332a.08.08 0 0 1-.033.062L9.74 19.95a4.5 4.5 0 0 1-6.14-1.646zM2.34 7.896a4.485 4.485 0 0 1 2.366-1.973V11.6a.766.766 0 0 0 .388.676l5.815 3.355-2.02 1.168a.076.076 0 0 1-.071 0l-4.83-2.786A4.504 4.504 0 0 1 2.34 7.896zm16.597 3.855l-5.833-3.387L15.119 7.2a.076.076 0 0 1 .071 0l4.83 2.791a4.494 4.494 0 0 1-.676 8.105v-5.678a.79.79 0 0 0-.407-.667zm2.01-3.023l-.141-.085-4.774-2.782a.776.776 0 0 0-.785 0L9.409 9.23V6.897a.066.066 0 0 1 .028-.061l4.83-2.787a4.5 4.5 0 0 1 6.68 4.66zm-12.64 4.135l-2.02-1.164a.08.08 0 0 1-.038-.057V6.075a4.5 4.5 0 0 1 7.375-3.453l-.142.08L8.704 5.46a.795.795 0 0 0-.393.681zm1.097-2.365l2.602-1.5 2.607 1.5v2.999l-2.597 1.5-2.607-1.5z"/></svg>
+                </div>
+                <span class="provider-name">OpenAI</span>
+                <div class="provider-actions">
+                  <div class="provider-action-btn" title="设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div>
+                  <div class="provider-action-btn arrow-btn">›</div>
+                </div>
+              </div>
+              <div class="provider-item" data-provider="myagents">
+                <div class="provider-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>
+                </div>
+                <span class="provider-name">My Agents</span>
+                <div class="provider-actions">
+                  <div class="provider-action-btn arrow-btn">›</div>
+                </div>
+              </div>
+              <div class="provider-item" data-provider="google">
+                <div class="provider-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+                </div>
+                <span class="provider-name">Google</span>
+                <div class="provider-actions">
+                  <div class="provider-action-btn" title="设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div>
+                  <div class="provider-action-btn arrow-btn">›</div>
+                </div>
+              </div>
+              <div class="provider-item selected" data-provider="anthropic">
+                <div class="provider-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+                </div>
+                <span class="provider-name">Anthropic</span>
+                <div class="provider-actions">
+                  <div class="provider-action-btn" title="设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div>
+                  <div class="provider-action-btn check-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg></div>
+                  <div class="provider-action-btn arrow-btn">›</div>
+                </div>
+              </div>
+              <div class="provider-item" data-provider="302ai">
+                <div class="provider-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/></svg>
+                </div>
+                <span class="provider-name">302AI</span>
+                <div class="provider-actions">
+                  <div class="provider-action-btn" title="设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div>
+                  <div class="provider-action-btn arrow-btn">›</div>
+                </div>
+              </div>
+              <div class="provider-item" data-provider="apipie">
+                <div class="provider-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/></svg>
+                </div>
+                <span class="provider-name">APIpie</span>
+                <div class="provider-actions">
+                  <div class="provider-action-btn" title="设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div>
+                  <div class="provider-action-btn arrow-btn">›</div>
+                </div>
+              </div>
+              <div class="provider-item" data-provider="cohere">
+                <div class="provider-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24"><circle cx="8" cy="12" r="5" fill="#39594D"/><circle cx="16" cy="12" r="5" fill="#C49A6C"/></svg>
+                </div>
+                <span class="provider-name">cohere</span>
+                <div class="provider-actions">
+                  <div class="provider-action-btn" title="设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div>
+                  <div class="provider-action-btn arrow-btn">›</div>
+                </div>
+              </div>
+              <div class="provider-item" data-provider="deepseek">
+                <div class="provider-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="#4D6BFE"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
+                </div>
+                <span class="provider-name">DeepSeek</span>
+                <div class="provider-actions">
+                  <div class="provider-action-btn" title="设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div>
+                  <div class="provider-action-btn arrow-btn">›</div>
+                </div>
+              </div>
+              <div class="provider-item" data-provider="fireworks">
+                <div class="provider-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+                </div>
+                <span class="provider-name">Fireworks</span>
+                <div class="provider-actions">
+                  <div class="provider-action-btn" title="设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div>
+                  <div class="provider-action-btn arrow-btn">›</div>
+                </div>
+              </div>
+              <div class="provider-item" data-provider="github">
+                <div class="provider-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
+                </div>
+                <span class="provider-name">Github Models</span>
+                <div class="provider-actions">
+                  <div class="provider-action-btn" title="设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div>
+                  <div class="provider-action-btn arrow-btn">›</div>
+                </div>
+              </div>
+              <div class="provider-item" data-provider="glhf">
+                <div class="provider-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/></svg>
+                </div>
+                <span class="provider-name">glhf.chat</span>
+                <div class="provider-actions">
+                  <div class="provider-action-btn" title="设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div>
+                  <div class="provider-action-btn arrow-btn">›</div>
+                </div>
+              </div>
+              <div class="provider-item" data-provider="groq">
+                <div class="provider-icon">
+                  <span class="provider-badge">9</span>
+                </div>
+                <span class="provider-name">groq</span>
+                <div class="provider-actions">
+                  <div class="provider-action-btn" title="设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div>
+                  <div class="provider-action-btn arrow-btn">›</div>
+                </div>
+              </div>
+              <div class="provider-item" data-provider="huggingface">
+                <div class="provider-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#FFD21E"/><circle cx="9" cy="10" r="1.5" fill="#333"/><circle cx="15" cy="10" r="1.5" fill="#333"/><path d="M8 14c1.5 1.5 6.5 1.5 8 0" stroke="#333" stroke-width="1.5" stroke-linecap="round"/></svg>
+                </div>
+                <span class="provider-name">HuggingFace</span>
+                <div class="provider-actions">
+                  <div class="provider-action-btn" title="设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div>
+                  <div class="provider-action-btn arrow-btn">›</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="models-panel">
+              <div class="models-list" id="modelsList"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="top-btn" id="copyBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+        </svg>
+        <span class="tooltip">复制</span>
+      </div>
+      <div class="top-btn" id="newChatTopBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+        <span class="tooltip">新建对话</span>
+      </div>
+      <div class="top-bar-right">
+        <div class="top-btn" id="settingsBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          <span class="tooltip">设置</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="chat-area">
+      <div class="greeting">
+        <div class="ai-badge">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+          </svg>
+        </div>
+        <span id="greetingText">早上好, Qing Jiang</span>
+      </div>
+
+      <div class="input-container" id="inputContainer">
+        <textarea class="input-textarea" id="messageInput" placeholder="发送消息给 Claude" rows="1"></textarea>
+        <div class="input-actions">
+          <div class="input-action-btn" id="attachBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+            </svg>
+            <span class="tooltip">添加附件</span>
+          </div>
+          <div class="input-action-btn" id="settingsInputBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+            <span class="tooltip">参数设置</span>
+            <div class="dropdown-menu" id="settingsDropdown">
+              <div class="dropdown-menu-item" data-skill="file-search">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
+                  <rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>
+                </svg>
+                <span class="item-label">文件搜索</span>
+                <div class="item-actions">
+                  <div class="item-action-btn pinned" title="已固定">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                  </div>
+                </div>
+              </div>
+              <div class="dropdown-menu-item" data-skill="web-search">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/>
+                  <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+                </svg>
+                <span class="item-label">网络搜索</span>
+                <div class="item-actions">
+                  <div class="item-action-btn" title="设置">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                  </div>
+                  <div class="item-action-btn pinned" title="已固定">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                  </div>
+                </div>
+              </div>
+              <div class="dropdown-menu-item active-item" data-skill="skills">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                  <polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+                </svg>
+                <span class="item-label">Skills</span>
+                <div class="item-actions">
+                  <div class="item-action-btn" title="取消固定">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                  </div>
+                </div>
+              </div>
+              <div class="dropdown-menu-item" data-skill="run-code">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>
+                </svg>
+                <span class="item-label">运行代码</span>
+                <div class="item-actions">
+                  <div class="item-action-btn pinned" title="已固定">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                  </div>
+                </div>
+              </div>
+              <div class="dropdown-menu-item" data-skill="artifacts">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+                </svg>
+                <span class="item-label">Artifacts</span>
+                <span class="submenu-arrow">›</span>
+                <div class="item-actions">
+                  <div class="item-action-btn pinned" title="已固定">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="skills-btn" id="skillsBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+            </svg>
+            <span>Skills</span>
+          </div>
+          <div class="input-actions-right">
+            <div class="mic-btn" id="micBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>
+              </svg>
+              <span class="tooltip">语音输入</span>
+            </div>
+            <div class="send-btn" id="sendBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>
+              </svg>
+              <span class="tooltip">发送</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <a href="#">LibreChat v0.8.7-rc1</a> - Every AI for Everyone. &nbsp;|&nbsp;
+      <a href="#">隐私政策</a> &nbsp;|&nbsp;
+      <a href="#">服务政策</a>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="newChatModal">
+  <div class="modal">
+    <h3>新建对话</h3>
+    <input class="modal-input" id="newChatTitle" placeholder="输入对话标题（可选）" />
+    <div class="modal-actions">
+      <button class="modal-btn" id="cancelNewChat">取消</button>
+      <button class="modal-btn primary" id="confirmNewChat">创建</button>
+    </div>
+  </div>
+</div>
+
+<div class="search-overlay" id="searchOverlay">
+  <div class="search-box">
+    <div class="search-input-wrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input class="search-input" id="searchInput" placeholder="搜索消息..." />
+    </div>
+    <div class="search-hint">
+      <span><kbd>↑↓</kbd> 导航</span>
+      <span><kbd>↵</kbd> 选择</span>
+      <span><kbd>Esc</kbd> 关闭</span>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const providerModels = {
+    openai: ['gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo', 'gpt-4', 'gpt-3.5-turbo', 'o1-preview', 'o1-mini'],
+    myagents: ['My Agent 1', 'My Agent 2'],
+    google: ['gemini-2.0-flash', 'gemini-1.5-pro', 'gemini-1.5-flash', 'gemini-pro'],
+    anthropic: ['claude-opus-4-7', 'claude-opus-4-6', 'claude-sonnet-4-6', 'claude-opus-4-5', 'claude-haiku-4-5-20251001', 'claude-sonnet-4-5-20250929', 'claude-opus-4-1-20250805', 'claude-opus-4-20250514', 'claude-sonnet-4-20250514', 'claude-3-7-sonnet-20250219', 'claude-3-5-haiku-20241022', 'claude-3-haiku-20240307', 'claude-3-opus-20240229'],
+    '302ai': ['302ai-gpt-4o', '302ai-claude-3'],
+    apipie: ['apipie-gpt-4', 'apipie-claude'],
+    cohere: ['command-r-plus', 'command-r', 'command'],
+    deepseek: ['deepseek-chat', 'deepseek-coder', 'deepseek-reasoner'],
+    fireworks: ['fireworks-llama-v3', 'fireworks-mixtral'],
+    github: ['github-gpt-4o', 'github-phi-3'],
+    glhf: ['glhf-chat-pro', 'glhf-chat-lite'],
+    groq: ['groq-llama-3.1-70b', 'groq-llama-3.1-8b', 'groq-mixtral-8x7b', 'groq-gemma2-9b-it'],
+    huggingface: ['huggingface-llama', 'huggingface-mistral']
+  };
+
+  const providerNames = {
+    openai: 'OpenAI', myagents: 'My Agents', google: 'Google', anthropic: 'Anthropic',
+    '302ai': '302AI', apipie: 'APIpie', cohere: 'cohere', deepseek: 'DeepSeek',
+    fireworks: 'Fireworks', github: 'Github Models', glhf: 'glhf.chat',
+    groq: 'groq', huggingface: 'HuggingFace'
+  };
+
+  let currentProvider = 'anthropic';
+  let currentModel = 'claude-opus-4-7';
+
+  function addRipple(el, e) {
+    const ripple = document.createElement('span');
+    ripple.className = 'ripple';
+    const rect = el.getBoundingClientRect();
+    const size = Math.max(rect.width, rect.height);
+    ripple.style.width = ripple.style.height = size + 'px';
+    ripple.style.left = (e.clientX - rect.left - size / 2) + 'px';
+    ripple.style.top = (e.clientY - rect.top - size / 2) + 'px';
+    el.style.position = el.style.position || 'relative';
+    el.style.overflow = 'hidden';
+    el.appendChild(ripple);
+    setTimeout(() => ripple.remove(), 500);
+  }
+
+  function renderModels(filter, providerFilter) {
+    const modelsList = document.getElementById('modelsList');
+    let results = [];
+
+    if (filter && filter.trim()) {
+      const keyword = filter.toLowerCase().trim();
+      Object.keys(providerModels).forEach(provider => {
+        providerModels[provider].forEach(model => {
+          if (model.toLowerCase().includes(keyword) || providerNames[provider].toLowerCase().includes(keyword)) {
+            results.push({ name: model, provider: provider, providerName: providerNames[provider] });
+          }
+        });
+      });
+    } else if (providerFilter) {
+      const models = providerModels[providerFilter] || [];
+      models.forEach(model => {
+        results.push({ name: model, provider: providerFilter, providerName: providerNames[providerFilter] });
+      });
+    }
+
+    if (results.length === 0) {
+      modelsList.innerHTML = '<div class="no-results">未找到匹配的模型</div>';
+      return;
+    }
+
+    modelsList.innerHTML = results.map(r => `
+      <div class="model-result-item ${r.name === currentModel ? 'selected' : ''}" data-model="${r.name}" data-provider="${r.provider}">
+        <span class="result-name">${r.name}</span>
+        ${!filter || !filter.trim() ? '' : '<span class="result-provider">' + r.providerName + '</span>'}
+        <span class="check-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg></span>
+      </div>
+    `).join('');
+
+    modelsList.querySelectorAll('.model-result-item').forEach(item => {
+      item.addEventListener('click', function(e) {
+        e.stopPropagation();
+        currentModel = this.dataset.model;
+        currentProvider = this.dataset.provider;
+        document.getElementById('currentModel').textContent = currentModel;
+        document.querySelectorAll('.provider-item').forEach(p => {
+          p.classList.toggle('selected', p.dataset.provider === currentProvider);
+        });
+        const searchVal = document.getElementById('modelsSearch').value;
+        renderModels(searchVal, currentProvider);
+        // 只有点击模型时才关闭菜单
+        closeModelDropdown();
+      });
+    });
+  }
+
+  const navSidebar = document.getElementById('navSidebar');
+  let sidebarVisible = true;
+
+  document.querySelectorAll('.sidebar-icon').forEach(icon => {
+    icon.addEventListener('click', function(e) {
+      addRipple(this, e);
+      if (this.classList.contains('active')) {
+        sidebarVisible = !sidebarVisible;
+        navSidebar.classList.toggle('collapsed', !sidebarVisible);
+        return;
+      }
+      document.querySelectorAll('.sidebar-icon').forEach(i => i.classList.remove('active'));
+      this.classList.add('active');
+      if (!sidebarVisible) { sidebarVisible = true; navSidebar.classList.remove('collapsed'); }
+    });
+  });
+
+  const projectsHeader = document.getElementById('projectsHeader');
+  const projectsContent = document.getElementById('projectsContent');
+  const projectsChevron = document.getElementById('projectsChevron');
+  let projectsOpen = true;
+  projectsHeader.addEventListener('click', function(e) {
+    if (e.target.closest('.icon-btn')) return;
+    projectsOpen = !projectsOpen;
+    projectsContent.classList.toggle('open', projectsOpen);
+    projectsChevron.classList.toggle('expanded', projectsOpen);
+  });
+
+  const chatHeader = document.getElementById('chatHeader');
+  const chatContent = document.getElementById('chatContent');
+  const chatChevron = document.getElementById('chatChevron');
+  let chatOpen = true;
+  chatHeader.addEventListener('click', function(e) {
+    if (e.target.closest('.icon-btn')) return;
+    chatOpen = !chatOpen;
+    chatContent.classList.toggle('open', chatOpen);
+    chatChevron.classList.toggle('expanded', chatOpen);
+  });
+
+  const folderA = document.getElementById('folderA');
+  const folderAContent = document.getElementById('folderAContent');
+  const folderAChevron = document.getElementById('folderAChevron');
+  let folderAOpen = true;
+  folderA.addEventListener('click', function() {
+    folderAOpen = !folderAOpen;
+    folderAContent.classList.toggle('open', folderAOpen);
+    folderAChevron.classList.toggle('expanded', folderAOpen);
+  });
+
+  document.querySelectorAll('.expand-item').forEach(item => {
+    item.addEventListener('click', function(e) {
+      addRipple(this, e);
+      document.querySelectorAll('.expand-item').forEach(i => i.classList.remove('active'));
+      this.classList.add('active');
+    });
+  });
+
+  const modelSelector = document.getElementById('modelSelector');
+  const modelDropdown = document.getElementById('modelDropdown');
+  const modelsSearch = document.getElementById('modelsSearch');
+  let modelOpen = false;
+
+  function openModelDropdown() {
+    modelOpen = true;
+    modelDropdown.classList.add('show');
+    modelSelector.classList.add('open');
+    modelsSearch.value = '';
+    renderModels('', currentProvider);
+  }
+
+  function closeModelDropdown() {
+    modelOpen = false;
+    modelDropdown.classList.remove('show');
+    modelSelector.classList.remove('open');
+  }
+
+  modelSelector.addEventListener('click', function(e) {
+    e.stopPropagation();
+    // 如果点击的是搜索框，不处理
+    if (e.target === modelsSearch || modelsSearch.contains(e.target)) return;
+    if (modelOpen) {
+      closeModelDropdown();
+    } else {
+      openModelDropdown();
+    }
+  });
+
+  // 搜索框点击时不关闭菜单
+  modelsSearch.addEventListener('click', function(e) {
+    e.stopPropagation();
+  });
+
+  modelsSearch.addEventListener('focus', function(e) {
+    e.stopPropagation();
+    if (!modelOpen) openModelDropdown();
+  });
+
+  document.querySelectorAll('.provider-item').forEach(item => {
+    item.addEventListener('mouseenter', function() {
+      const provider = this.dataset.provider;
+      if (!provider) return;
+      const searchVal = modelsSearch.value;
+      if (!searchVal || !searchVal.trim()) {
+        document.querySelectorAll('.provider-item').forEach(i => i.classList.remove('selected'));
+        this.classList.add('selected');
+        currentProvider = provider;
+        renderModels('', currentProvider);
+      }
+    });
+  });
+
+  modelsSearch.addEventListener('input', function() {
+    const val = this.value;
+    if (val && val.trim()) {
+      renderModels(val, null);
+    } else {
+      renderModels('', currentProvider);
+    }
+  });
+
+  document.addEventListener('click', function(e) {
+    if (!modelSelector.contains(e.target)) {
+      closeModelDropdown();
+    }
+  });
+
+  document.getElementById('copyBtn').addEventListener('click', function(e) {
+    addRipple(this, e);
+    const tooltip = this.querySelector('.tooltip');
+    const orig = tooltip.textContent;
+    tooltip.textContent = '已复制!';
+    tooltip.style.opacity = '1';
+    setTimeout(() => { tooltip.textContent = orig; tooltip.style.opacity = ''; }, 1500);
+  });
+
+  const newChatModal = document.getElementById('newChatModal');
+  function openNewChatModal() { newChatModal.classList.add('show'); setTimeout(() => document.getElementById('newChatTitle').focus(), 100); }
+  function closeNewChatModal() { newChatModal.classList.remove('show'); document.getElementById('newChatTitle').value = ''; }
+
+  document.getElementById('newChatTopBtn').addEventListener('click', function(e) { addRipple(this, e); openNewChatModal(); });
+  document.getElementById('newChatIcon').addEventListener('click', function(e) { addRipple(this, e); openNewChatModal(); });
+  document.getElementById('newChatBtn2').addEventListener('click', function(e) { e.stopPropagation(); openNewChatModal(); });
+  document.getElementById('cancelNewChat').addEventListener('click', closeNewChatModal);
+  document.getElementById('confirmNewChat').addEventListener('click', function() {
+    const title = document.getElementById('newChatTitle').value.trim() || '新对话';
+    const chatContentEl = document.getElementById('chatContent');
+    const newItem = document.createElement('div');
+    newItem.className = 'expand-item';
+    newItem.innerHTML = '<span class="dot"></span>' + title;
+    chatContentEl.insertBefore(newItem, chatContentEl.firstChild);
+    document.querySelectorAll('.expand-item').forEach(i => i.classList.remove('active'));
+    newItem.classList.add('active');
+    newItem.addEventListener('click', function(ev) {
+      addRipple(this, ev);
+      document.querySelectorAll('.expand-item').forEach(i => i.classList.remove('active'));
+      this.classList.add('active');
+    });
+    closeNewChatModal();
+  });
+  newChatModal.addEventListener('click', function(e) { if (e.target === newChatModal) closeNewChatModal(); });
+
+  const searchOverlay = document.getElementById('searchOverlay');
+  document.getElementById('searchNav').addEventListener('click', function(e) {
+    addRipple(this, e);
+    searchOverlay.classList.add('show');
+    setTimeout(() => document.getElementById('searchInput').focus(), 100);
+  });
+  searchOverlay.addEventListener('click', function(e) { if (e.target === searchOverlay) searchOverlay.classList.remove('show'); });
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') { searchOverlay.classList.remove('show'); closeNewChatModal(); }
+    if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); searchOverlay.classList.add('show'); setTimeout(() => document.getElementById('searchInput').focus(), 100); }
+  });
+
+  const messageInput = document.getElementById('messageInput');
+  const sendBtn = document.getElementById('sendBtn');
+  messageInput.addEventListener('input', function() {
+    this.style.height = 'auto';
+    this.style.height = Math.min(this.scrollHeight, 200) + 'px';
+    sendBtn.classList.toggle('active', this.value.trim().length > 0);
+  });
+  messageInput.addEventListener('focus', function() { document.getElementById('inputContainer').style.borderColor = '#bbb'; });
+  messageInput.addEventListener('blur', function() { document.getElementById('inputContainer').style.borderColor = ''; });
+  sendBtn.addEventListener('click', function(e) {
+    addRipple(this, e);
+    const text = messageInput.value.trim();
+    if (!text) return;
+    messageInput.value = '';
+    messageInput.style.height = 'auto';
+    sendBtn.classList.remove('active');
+  });
+  messageInput.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendBtn.click(); }
+  });
+
+  const micBtn = document.getElementById('micBtn');
+  let micActive = false;
+  micBtn.addEventListener('click', function(e) {
+    addRipple(this, e);
+    micActive = !micActive;
+    this.style.color = micActive ? '#e74c3c' : '';
+    this.style.background = micActive ? '#fde8e8' : '';
+    this.querySelector('.tooltip').textContent = micActive ? '录音中...' : '语音输入';
+  });
+
+  const settingsInputBtn = document.getElementById('settingsInputBtn');
+  const settingsDropdown = document.getElementById('settingsDropdown');
+  let settingsOpen = false;
+  settingsInputBtn.addEventListener('click', function(e) {
+    e.stopPropagation();
+    settingsOpen = !settingsOpen;
+    settingsDropdown.classList.toggle('show', settingsOpen);
+    this.classList.toggle('active-state', settingsOpen);
+  });
+  document.querySelectorAll('#settingsDropdown .dropdown-menu-item').forEach(item => {
+    item.addEventListener('click', function(e) {
+      if (e.target.closest('.item-action-btn')) return;
+      document.querySelectorAll('#settingsDropdown .dropdown-menu-item').forEach(i => i.classList.remove('active-item'));
+      this.classList.add('active-item');
+    });
+  });
+  document.querySelectorAll('#settingsDropdown .item-action-btn').forEach(btn => {
+    btn.addEventListener('click', function(e) { e.stopPropagation(); this.classList.toggle('pinned'); });
+  });
+  document.addEventListener('click', function(e) {
+    if (!settingsInputBtn.contains(e.target)) {
+      settingsOpen = false;
+      settingsDropdown.classList.remove('show');
+      settingsInputBtn.classList.remove('active-state');
+    }
+  });
+
+  document.getElementById('skillsBtn').addEventListener('click', function(e) {
+    addRipple(this, e);
+    settingsInputBtn.click();
+  });
+
+  document.getElementById('attachBtn').addEventListener('click', function(e) { addRipple(this, e); });
+  document.getElementById('settingsBtn').addEventListener('click', function(e) { addRipple(this, e); });
+  document.getElementById('folderBtn').addEventListener('click', function(e) { e.stopPropagation(); addRipple(this, e); });
+  document.getElementById('newProjectBtn').addEventListener('click', function(e) {
+    e.stopPropagation(); addRipple(this, e);
+    if (!projectsOpen) { projectsOpen = true; projectsContent.classList.add('open'); projectsChevron.classList.add('expanded'); }
+  });
+
+  function updateGreeting() {
+    const hour = new Date().getHours();
+    let greeting = '早上好';
+    if (hour >= 12 && hour < 18) greeting = '下午好';
+    else if (hour >= 18) greeting = '晚上好';
+    document.getElementById('greetingText').textContent = greeting + ', Qing Jiang';
+  }
+  updateGreeting();
+})();
+</script>
+
+</body>
+</html>
+
